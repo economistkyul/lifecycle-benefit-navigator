@@ -19,7 +19,8 @@ const STAGES = [
   { id: "senior", name: "노년", min: 65, max: 100, color: "#96588B" },
 ];
 
-const MEDIAN_BASE = [256, 420, 536, 649, 756]; /* '26년 기준중위소득 확정(월, 만원): 1인 2,564,238 ~ 5인 7,556,719원, 복지부 고시 */
+const MEDIAN_BASE = [274, 448, 572, 693, 806]; /* '27년 기준중위소득(월, 만원): 1인 2,736,042원·4인 6,929,885원 확정(복지부 중앙생활보장위 '26.7.28). 2·3·5인은 6.7% 인상 적용 근사치 */
+const MEDIAN_BASE_26 = [256, 420, 536, 649, 756]; /* '26년 기준중위소득 확정(월, 만원): 1인 2,564,238 ~ 5인 7,556,719원, 복지부 고시 */
 
 const INCOME_LEVELS = [
   { id: "basic", label: "기초생활수급", rank: 0, ratio: 0.4 },
@@ -218,6 +219,91 @@ const BENEFITS = [
   { id: 33, name: "해산·장제급여", ministry: "보건복지부", ageMin: 0, ageMax: 100, incomeCap: 0, vtype: "cash", valMin: 70, valMax: 80, valNote: "일시금", amount: "해산 70만·장제 80만원", desc: "수급자 출산 시 해산급여, 사망 시 장제급여 — 탄생부터 삶의 마지막까지", channel: "행정복지센터", portal: "복지로", budget: "519억원 ('26 열린재정·사업설명자료 검증)", src: true, law: "국민기초생활보장법", brackets: [["해산급여 (출산 시)", "70만원 ('26 2-1 검증)"], ["장제급여 (사망 시)", "1구당 80만원 ('26 2-1 검증)"]] },
 ];
 
+/* ─────────────────────────────────────────────
+   2027년 예산 국회 확정(2026.12.2) 반영 — 확인된 내용만, 출처 표시
+──────────────────────────────────────────── */
+const Y27_SRC = {
+  mpb: { label: "기획예산처 보도자료 (2026.12.2)", url: "https://eiec.kdi.re.kr/policy/materialView.do?num=290694" },
+  herald: { label: "헤럴드경제, 기획예산처 자료 인용 (2026.12.3)", url: "https://biz.heraldcorp.com/article/10957472" },
+  yna: { label: "연합뉴스 (2026.12.2)", url: "https://www.koreancenter.or.kr/news/articleView.html?idxno=1448595" },
+  mohw: { label: "복지부 중앙생활보장위원회 결정, 뉴시스 (2026.7.28)", url: "https://www.newsis.com/view/NISX20260728_0003726406" },
+  tf: { label: "더팩트, 복지부 발표 (2026.7.28)", url: "https://news.tf.co.kr/read/life/2348054.htm" },
+  segye: { label: "세계일보, 복지부 예산 (2026.12.4)", url: "https://www.segye.com/newsView/20261204506885" },
+};
+
+/* 사업별로 2027년에 달라지는 점 (쉬운 말) */
+const Y27 = {
+  31: { kind: "확대", text: "노인일자리가 118만 개에서 130만 개로 늘어요.", src: ["herald"] },
+  163: { kind: "확대", text: "지원 인원이 13만 명에서 16만 명으로 늘어요.", src: ["herald"] },
+  46: { kind: "인상", text: "특례 햇살론을 성실히 갚으면 이자의 절반을 돌려받아요 (금리 12.5% → 실제 6.25% 수준).", src: ["herald"] },
+  30: { kind: "인상", text: "소득 하위 45%는 1~3월 물가 인상분을 4월에 소급해 받아요. 하위 45~70%는 월 34만 9,700원 그대로예요.", src: ["segye"] },
+  52: { kind: "확대", text: "자활근로 참여 인원이 7.5만 명에서 8만 명으로 늘어요.", src: ["herald"] },
+  29: { kind: "확대", text: "약 15만 명이 활동지원을 받을 수 있는 규모로 편성됐어요.", src: ["herald"] },
+  6: { kind: "인상", text: "0~2세 보육료 단가 인상률이 3%에서 6%로 올라요. 어린이집 3~5세 급식·간식 재료비 1,541억 원이 새로 들어가요.", src: ["herald", "yna"] },
+  71: { kind: "인상", text: "참전명예수당이 월 5만 원 올라 월 59만 원이 돼요.", src: ["herald", "yna"] },
+  152: { kind: "확대", text: "범죄피해자 보호 예산 266억 원이 추가됐어요.", src: ["herald"] },
+  160: { kind: "확대", text: "설·추석 할인율이 5%p 더 붙고, 발행 지원이 1조 1,100억 원 늘어요.", src: ["herald", "yna"] },
+  22: { kind: "인상", text: "기준이 올라 1인 가구 월 87만 5,533원, 4인 가구 월 221만 7,563원까지 받을 수 있어요 (최대 금액).", src: ["mohw"] },
+  23: { kind: "인상", text: "소득인정액이 1인 월 109만 4,147원, 4인 월 277만 1,954원 이하면 대상이에요.", src: ["mohw"] },
+  24: { kind: "인상", text: "소득인정액이 1인 월 131만 3,300원, 4인 월 332만 6,345원 이하면 대상이에요. 기준임대료도 1.2만~5만 원 올라요.", src: ["mohw", "tf"] },
+  7: { kind: "인상", text: "소득인정액이 1인 월 136만 8,021원, 4인 월 346만 4,943원 이하면 대상이에요. 교육활동지원비가 평균 4.7% 올라요.", src: ["mohw", "tf"] },
+  5: { kind: "신설", text: "2027년 1월 이후 태어난 아이부터 아동기본수당·아이맞이지원금 대상이 돼요. 세부 기준은 시행 공고를 확인하세요.", src: ["herald"] },
+};
+
+/* 화면 위 "2027년, 이렇게 달라져요" 묶음 */
+const Y27_NEWS = [
+  { who: "👶 아이 키우는 집", items: [
+    ["0~2세 보육료 단가 인상률 3% → 6%", "herald"],
+    ["어린이집 3~5세 급식·간식 재료비 1,541억 원 신규", "yna"],
+    ["2027년 1월 이후 출생아부터 아동기본수당·아이맞이지원금", "herald"],
+  ] },
+  { who: "🎒 학생·청년", items: [
+    ["청년일자리도약장려금 13만 → 16만 명", "herald"],
+    ["경력형성형 인턴 3,000명 신설", "herald"],
+    ["지방 특성화 사립대 지역인재장학금 1,600억 원 추가, 선발 2만 명 확대", "yna"],
+  ] },
+  { who: "👵 어르신", items: [
+    ["노인일자리 118만 → 130만 개", "herald"],
+    ["기초연금 소득 하위 45%, 1~3월 물가 인상분 소급", "segye"],
+  ] },
+  { who: "🏠 살림이 빠듯한 집", items: [
+    ["기준중위소득 6.7% 인상 (4인 가구 월 692만 9,885원)", "mohw"],
+    ["햇살론 특례 성실상환자 이자 50% 환급", "herald"],
+    ["자활근로 7.5만 → 8만 명", "herald"],
+  ] },
+  { who: "🏪 소상공인", items: [
+    ["새출발기금 2,000억 → 7,000억 원, 신청기간 연장", "herald"],
+    ["취약차주 정책자금 금리 0.5~1%p 인하", "herald"],
+  ] },
+  { who: "🛒 장보기·동네", items: [
+    ["지역사랑상품권 설·추석 할인율 +5%p", "herald"],
+    ["온누리상품권 전통시장 명절 환급률 5% → 10%", "herald"],
+    ["농축수산물 할인 지원 1,777억 → 6,000억 원", "herald"],
+  ] },
+  { who: "🎖️ 보훈·안전·AI", items: [
+    ["참전명예수당 월 59만 원 (+5만 원)", "herald"],
+    ["범죄피해자 보호 266억 원 추가", "herald"],
+    ["AI 구독료 지원 181억 원 신규", "herald"],
+  ] },
+];
+const Y27_KIND_COLOR = { 확대: "#3E9E74", 인상: "#CE6B47", 신설: "#4E8FD1" };
+
+/* 쉬운 시작: 세 번만 누르기 */
+const QUICK_WHO = [
+  { id: "baby", label: "👶 아이를 키워요", set: { age: 33, household: 3, childCount: 1, childAge: 1, tags: [] } },
+  { id: "student", label: "🎒 학생·청년이에요", set: { age: 23, household: 1, tags: ["대학(원) 재학"] } },
+  { id: "worker", label: "💼 일하고 있어요", set: { age: 40, household: 2, tags: ["재직 중"] } },
+  { id: "seeker", label: "🔍 일을 찾고 있어요", set: { age: 30, household: 1, tags: ["구직 중"] } },
+  { id: "senior", label: "👵 65세 이상이에요", set: { age: 70, household: 2, tags: [] } },
+  { id: "boss", label: "🏪 가게·회사를 해요", set: { age: 45, audience: "biz" } },
+];
+const QUICK_MONEY = [
+  { id: "mid50", label: "빠듯해요" },
+  { id: "mid100", label: "보통이에요" },
+  { id: "above", label: "여유 있는 편" },
+  { id: "unknown", label: "잘 모르겠어요" },
+];
+
 const N_PERSONAL = BENEFITS.filter((b) => (b.audience || "personal") === "personal").length;
 const N_BIZ = BENEFITS.filter((b) => b.audience === "biz").length;
 
@@ -270,6 +356,11 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
   const [region, setRegion] = useState("metro");
   const [query, setQuery] = useState("");
   const [bigText, setBigText] = useState(false);
+  const [only27, setOnly27] = useState(false);
+  const [showNews, setShowNews] = useState(true);
+  const [qWho, setQWho] = useState(null);
+  const [qFam, setQFam] = useState(null);
+  const [qMoney, setQMoney] = useState(null);
 
   useEffect(() => {
     const h = (e) => { if (e.key === "Escape") setSelected(null); };
@@ -297,6 +388,15 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
     setChildCount(f.childCount); setChildAge(f.childAge); setJob(f.job); setTags(f.tags);
     setVet(f.vet); setMil(f.mil); setDisability(f.disability); setRegion(f.region);
     setAudience(f.audience); setBizSize(f.bizSize); setBizTags(f.bizTags);
+  };
+
+  const applyQuick = (who, fam, money) => {
+    const w = QUICK_WHO.find((x) => x.id === who);
+    if (!w) return;
+    const set = { ...w.set };
+    if (fam) { set.household = fam; if (who !== "baby") set.childCount = 0; }
+    if (money) set.income = money;
+    applyPreset(set);
   };
 
   const toggleBizTag = (t) =>
@@ -358,7 +458,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
     (b.perChild && childCount === 0) ||
     (b.ageTarget === "child" && (childCount === 0 || childAge === null))
   );
-  const nowEligible = nowEligibleAll.filter((b) => !reviewNeeded.includes(b));
+  const nowEligible = nowEligibleAll.filter((b) => !reviewNeeded.includes(b)).filter((b) => !only27 || Y27[b.id]);
   const rvMult = (b) => (b.perChild ? Math.max(childCount, 1) : 1);
   const reviewCashes = reviewNeeded.filter((b) => (b.vtype === "cash" || b.vtype === "voucher") && !b.conditional);
   const reviewMax = reviewCashes.reduce((t, b) => t + b.valMax * rvMult(b), 0);
@@ -425,7 +525,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
 
       <header style={{ padding: "28px 20px 18px", maxWidth: 860, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <span style={{ fontSize: 11, letterSpacing: 2, background: "#22303C", color: "#fff", padding: "3px 8px", borderRadius: 4 }}>DEMO v4.1</span>
+          <span style={{ fontSize: 11, letterSpacing: 2, background: "#22303C", color: "#fff", padding: "3px 8px", borderRadius: 4 }}>DEMO v5.0</span>
           <span style={{ fontSize: 12, color: "#7A8880" }}>예시 데이터 · 실제 요건과 다를 수 있음</span>
           <button onClick={() => setBigText(!bigText)}
             style={{ marginLeft: "auto", fontSize: 12, fontWeight: 800, padding: "4px 10px", borderRadius: 999, border: "1px solid #C9D2CE", background: bigText ? "#22303C" : "#fff", color: bigText ? "#fff" : "#5B6A63", cursor: "pointer" }}>
@@ -438,6 +538,9 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
         <p style={{ margin: "6px 0 4px", fontSize: 14, color: "#5B6A63" }}>
           태어나는 순간부터 노년까지 — 나의 정부 혜택을 한 화면에서
         </p>
+        <div style={{ display: "inline-block", fontSize: 12.5, fontWeight: 800, color: "#CE6B47", background: "#FBEDE7", padding: "4px 10px", borderRadius: 999, margin: "2px 0 8px" }}>
+          2027년 예산 국회 확정(2026.12.2, 총지출 825조 원) 반영
+        </div>
         <div style={{ fontSize: 11.5, color: "#8B968F", margin: "0 0 14px" }}>
           {`21개 부처·청 · '26년 세부사업 6,400여 개 분석 · 개인 ${N_PERSONAL} + 기업 ${N_BIZ} = 총 ${N_PERSONAL + N_BIZ}개 사업 수록 · 지자체 추가지원 별도`}
         </div>
@@ -448,6 +551,67 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
       </header>
 
       <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px 60px" }}>
+        {/* 2027년, 이렇게 달라져요 */}
+        <section className="card" style={{ marginBottom: 14, border: "1px solid #F1C9B8" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setShowNews(!showNews)}>
+            <h2 className="serif" style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>2027년, 이렇게 달라져요</h2>
+            <span style={{ fontSize: 12, color: "#7A8880" }}>{showNews ? "접기 ▲" : "펼치기 ▼"}</span>
+          </div>
+          {showNews && (<>
+            <div style={{ fontSize: 12.5, color: "#5B6A63", margin: "6px 0 10px" }}>
+              국회가 2026년 12월 2일 확정한 2027년 예산에서, 국민 생활과 가까운 것만 골랐어요.
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
+              {Y27_NEWS.map((g) => (
+                <div key={g.who} style={{ background: "#FAFBFA", borderRadius: 10, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 6 }}>{g.who}</div>
+                  {g.items.map(([t, k]) => (
+                    <div key={t} style={{ fontSize: 12.5, lineHeight: 1.5, marginBottom: 4 }}>
+                      · {t} <a href={Y27_SRC[k].url} target="_blank" rel="noreferrer" style={{ fontSize: 10.5, color: "#8B968F" }}>[출처]</a>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: 11, color: "#8B968F", marginTop: 8, lineHeight: 1.6 }}>
+              출처: {Object.values(Y27_SRC).map((v, i) => (<span key={v.url}>{i > 0 && " · "}<a href={v.url} target="_blank" rel="noreferrer" style={{ color: "#8B968F" }}>{v.label}</a></span>))}
+            </div>
+          </>)}
+        </section>
+
+        {/* 쉬운 시작 */}
+        <section className="card" style={{ marginBottom: 14 }}>
+          <h2 className="serif" style={{ fontSize: 18, fontWeight: 800, margin: "0 0 4px" }}>처음이라면, 세 번만 눌러 보세요</h2>
+          <div style={{ fontSize: 12.5, color: "#5B6A63", marginBottom: 10 }}>자세한 조건은 아래에서 더 고칠 수 있어요.</div>
+          <div className="flabel">① 나는</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            {QUICK_WHO.map((w) => (
+              <button key={w.id} className={`chip ${qWho === w.id ? "on" : ""}`} style={{ fontSize: 14, padding: "9px 14px" }}
+                onClick={() => { setQWho(w.id); applyQuick(w.id, qFam, qMoney); }}>{w.label}</button>
+            ))}
+          </div>
+          {qWho && qWho !== "boss" && (<>
+            <div className="flabel">② 함께 사는 가족은 (나 포함)</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} className={`chip ${qFam === n ? "on" : ""}`} style={{ fontSize: 14, padding: "9px 14px" }}
+                  onClick={() => { setQFam(n); applyQuick(qWho, n, qMoney); }}>{n === 5 ? "5명 이상" : `${n}명`}</button>
+              ))}
+            </div>
+            <div className="flabel">③ 살림 형편은</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+              {QUICK_MONEY.map((m) => (
+                <button key={m.id} className={`chip ${qMoney === m.id ? "on" : ""}`} style={{ fontSize: 14, padding: "9px 14px" }}
+                  onClick={() => { setQMoney(m.id); applyQuick(qWho, qFam, m.id); }}>{m.label}</button>
+              ))}
+            </div>
+            <div style={{ fontSize: 11.5, color: "#8B968F" }}>‘빠듯해요’는 기준중위소득 50% 이하(1인 월 약 137만 원), ‘보통이에요’는 100% 이하로 계산해요.</div>
+          </>)}
+          {qWho && (
+            <a href="#results" style={{ display: "inline-block", marginTop: 10, fontSize: 14, fontWeight: 800, color: "#fff", background: "#22303C", padding: "9px 16px", borderRadius: 999, textDecoration: "none" }}>내 혜택 보기 ↓</a>
+          )}
+        </section>
+
         {/* 모드 탭 */}
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           {[["personal", "국민 개인·가구"], ["biz", "사업주·창업·기업"]].map(([v, l]) => (
@@ -537,7 +701,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
 
           <div className="flabel" style={{ marginBottom: 2 }}>가구 소득 수준</div>
           <div style={{ fontSize: 11.5, color: "#7A8880", marginBottom: 8 }}>
-            {household}인 가구 기준중위소득 100% = 월 세전 약 {base.toLocaleString()}만원 ('26년 복지부 고시)
+            {household}인 가구 기준중위소득 100% = 월 세전 약 {base.toLocaleString()}만원 ('27년 기준, 복지부 '26.7.28 결정)
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
             {INCOME_LEVELS.map((l) => (
@@ -829,7 +993,12 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
         </>)}
 
         {/* 지금 받을 수 있는 혜택 */}
-        <section style={{ marginBottom: 20 }}>
+        <section id="results" style={{ marginBottom: 20, scrollMarginTop: 12 }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+            {[[false, "전체 보기"], [true, "2027년에 달라진 것만"]].map(([v, l]) => (
+              <button key={l} className={`chip ${only27 === v ? "on" : ""}`} onClick={() => setOnly27(v)}>{l}</button>
+            ))}
+          </div>
           <h2 className="serif" style={{ fontSize: 18, fontWeight: 800, margin: "0 0 10px" }}>
             {audience === "personal" ? "지금 신청 가능성이 있는 혜택 " : "기업·사업주 지원 사업 "}<span style={{ color: curStage.color }}>{nowEligible.length}건</span>
           </h2>
@@ -846,6 +1015,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
                       {b.excl && exclCounts[b.excl] > 1 && (
                         <span className="vbadge" style={{ background: "#fff", color: "#B8860B", border: "1px solid #B8860B" }}>택1</span>
                       )}
+                      {Y27[b.id] && <span className="vbadge" style={{ background: Y27_KIND_COLOR[Y27[b.id].kind] }}>2027 {Y27[b.id].kind}</span>}
                       <strong style={{ fontSize: 14.5 }}>{b.name}</strong>
                     </div>
                     <span style={{ fontSize: 11, background: "#EEF2F0", padding: "3px 8px", borderRadius: 999, color: "#5B6A63", alignSelf: "center" }}>{b.ministry}{b.src && <span style={{ color: "#3E9E74", fontWeight: 800 }}> · '26예산</span>}</span>
@@ -856,6 +1026,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
                         `연 ${b.valMin.toLocaleString()}~${b.valMax.toLocaleString()}만원${b.valNote ? ` (${b.valNote})` : ""}`}
                   </div>
                   <div style={{ fontSize: 12.5, color: "#5B6A63", marginTop: 3 }}>{b.desc}</div>
+                  {Y27[b.id] && <div style={{ fontSize: 12.5, color: "#A4512F", marginTop: 4, fontWeight: 700 }}>2027년부터: {Y27[b.id].text}</div>}
                   <div style={{ fontSize: 11.5, color: "#8B968F", marginTop: 6 }}>
                     {income === "unknown" && b.incomeCap < 5 && <span style={{ color: "#B8860B", fontWeight: 700 }}>소득 확인 필요 · </span>}신청: {b.channel} · <span style={{ color: stageOf(b.ageMin).color, fontWeight: 700 }}>자세히 보기 →</span>
                   </div>
@@ -864,7 +1035,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
             })}
             {nowEligible.length === 0 && (
               <div className="card" style={{ fontSize: 13, color: "#7A8880" }}>
-                지금 연령·조건에서 받을 수 있는 혜택이 없습니다.
+                {only27 ? "이 조건에서 2027년에 달라진 혜택은 아직 찾지 못했어요. ‘전체 보기’를 눌러 보세요." : "지금 연령·조건에서 받을 수 있는 혜택이 없습니다."}
               </div>
             )}
           </div>
@@ -899,7 +1070,7 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
         </>)}
 
         <footer style={{ marginTop: 28, fontSize: 11.5, color: "#8B968F", lineHeight: 1.6 }}>
-          본 화면은 정책 구상용 데모입니다. 수록된 예산액은 '26 열린재정, 기준중위소득·기초연금·생계급여는 '26년 확정 고시 기준(반올림)이며 일부 단가는 예시로,
+          본 화면은 정책 구상용 데모입니다. 기준중위소득은 '27년 결정 기준(1·4인 확정, 2·3·5인은 6.7% 인상 근사치), ‘2027년부터’ 표시는 2027년 예산 국회 확정(2026.12.2) 관련 공식 발표·보도로 확인한 내용입니다. 사업별 예산액은 아직 '26 열린재정 기준이며('27 세부사업 확정액 공개 후 반영), 일부 단가는 예시로,
           실제 수급 가능 여부는 소득인정액 산정 등 세부 심사에 따라 달라집니다.
         </footer>
       </main>
@@ -936,6 +1107,15 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
               </table>
             </div>
 
+            {Y27[selected.id] && (
+              <div style={{ marginTop: 14, background: "#FBEDE7", borderRadius: 10, padding: "10px 12px" }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "#A4512F" }}>2027년 국회 확정으로 달라지는 점</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 4, lineHeight: 1.5 }}>{Y27[selected.id].text}</div>
+                <div style={{ fontSize: 11, marginTop: 4 }}>
+                  출처: {Y27[selected.id].src.map((k, i) => (<span key={k}>{i > 0 && " · "}<a href={Y27_SRC[k].url} target="_blank" rel="noreferrer" style={{ color: "#8B968F" }}>{Y27_SRC[k].label}</a></span>))}
+                </div>
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
               <div style={{ background: "#FAFBFA", borderRadius: 10, padding: "10px 12px" }}>
                 <div style={{ fontSize: 11, color: selected.src ? "#3E9E74" : "#7A8880", fontWeight: selected.src ? 800 : 400 }}>{selected.src ? "소관 / 재정 규모 · '26 열린재정 실데이터" : "소관 / 재정 규모(예시)"}</div>
@@ -1014,3 +1194,4 @@ export default function LifecycleBenefitNavigator({ liveBudgets = {} }) {
     </div>
   );
 }
+export { BENEFITS, Y27, Y27_SRC, Y27_NEWS, Y27_KIND_COLOR, MEDIAN_BASE, INCOME_LEVELS, PORTAL, EXCL_INFO };

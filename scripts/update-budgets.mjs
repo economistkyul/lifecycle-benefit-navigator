@@ -22,7 +22,8 @@ const OUT = "src/live-budgets.json";
 const REPORT = "data/budget-update-report.json";
 const now = new Date().toISOString();
 const today = now.slice(0, 10);
-const FY = Number(process.env.FY || 2026);
+/* 회계연도: 한국시간 기준 올해. 자료가 아직 없으면 기존 값을 그대로 둔다 */
+const FY = Number(process.env.FY || new Date(Date.now() + 9 * 3600e3).getUTCFullYear());
 
 const report = { runAt: now, fiscalYear: FY, mode: "file", runStatus: "no_data", didUpdateLiveBudgets: false,
   previousLiveCount: 0, newLiveCount: 0, apiError: null, sourceRowCount: 0,
@@ -62,29 +63,58 @@ const fmt = (mn) =>
 
 let rows = [];
 
-if (process.env.OPENFISCAL_KEY) {
+/* 열린재정 API는 쿠키를 심고 같은 주소로 307을 돌려주며, JSON을 문자열로 한 번 더 감싸 보낸다 */
+const jar = new Map();
+const getJson = async (url) => {
+  for (let hop = 0; hop < 8; hop++) {
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(25000),
+      headers: { "User-Agent": "lifecycle-benefit-navigator/1.0", ...(jar.size && { Cookie: [...jar].map((c) => c.join("=")).join("; ") }) } });
+    for (const c of res.headers.getSetCookie()) {
+      const [k, ...v] = c.split(";")[0].split("=");
+      jar.set(k.trim(), v.join("="));
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const next = new URL(res.headers.get("location"), url);
+      if (next.host !== new URL(url).host) throw Object.assign(new Error(), { name: "REDIRECT_OTHER_HOST" });
+      url = next.href;
+      continue;
+    }
+    if (!res.ok) throw Object.assign(new Error(), { name: `HTTP_${res.status}` });
+    let j = await res.text();
+    for (let i = 0; i < 3 && typeof j === "string"; i++) j = JSON.parse(j);
+    return j;
+  }
+  throw Object.assign(new Error(), { name: "REDIRECT_LOOP" });
+};
+
+if (process.env.OPENFISCAL_KEY && process.env.BUDGET_MODE !== "file") {
   report.mode = "api";
   const KEY = process.env.OPENFISCAL_KEY;
   const BASE = "https://openapi.openfiscaldata.go.kr"; /* HTTPS 전용 */
+  let total;
   try {
     for (let page = 1; page <= 50; page++) {
       const qs = new URLSearchParams({ Key: KEY, Type: "json", pIndex: String(page), pSize: "1000", FSCL_YY: String(FY) });
-      const res = await fetch(`${BASE}/ExpenditureBudgetInit5?${qs}`, { signal: AbortSignal.timeout(25000) });
-      const j = await res.json();
+      const j = await getJson(`${BASE}/ExpenditureBudgetInit5?${qs}`);
+      const code = JSON.stringify(j).match(/"CODE":"([A-Z]+-\d+)"/)?.[1];
+      if (code && !["INFO-000", "INFO-200"].includes(code)) throw Object.assign(new Error(), { name: code });
       const list = j?.ExpenditureBudgetInit5?.[1]?.row || [];
+      total ??= Number(JSON.stringify(j).match(/"list_total_count":"?(\d+)/)?.[1] ?? 0);
       if (!list.length) break;
       for (const r of list)
         rows.push({ ministry: r.OFFC_NM, name: r.SACTV_NM, amt: parseAmount(r.Y_YY_DFN_MEDI_KCUR_AMT ?? r.Y_YY_MEDI_KCUR_AMT) / 1000 });
     }
+    if (rows.length !== total) throw Object.assign(new Error(), { name: `PARTIAL_${rows.length}_OF_${total}` });
     console.log(`API 수신: ${rows.length}행`); /* 키는 로그에 출력하지 않음 */
   } catch (e) {
     report.apiError = String(e.cause?.code || e.name);
-    console.log(`API 접속 실패(${report.apiError}) — 해외 IP 차단 가능성. 파일 모드 데이터로 계속.`);
+    console.log(`API 접속 실패(${report.apiError}) — 기존 값을 보존합니다.`);
+    rows = [];
   }
 }
 
-if (!rows.length) {
-  report.mode = "file";
+/* API가 실패했을 때 옛 파일을 오늘 날짜로 덮어쓰지 않도록, 파일 모드는 API를 쓰지 않을 때만 */
+if (report.mode === "file") {
   const files = fs.existsSync("data/raw") ? fs.readdirSync("data/raw").filter((f) => /\.(xlsx|tsv|json)$/.test(f)) : [];
   for (const f of files) {
     const fp = path.join("data/raw", f);

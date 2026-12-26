@@ -14,20 +14,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - name: 접속 진단
-        run: |
-          echo "── IPv4 테스트 ──"
-          curl -4 -m 20 -sv -o /dev/null "https://openapi.openfiscaldata.go.kr" 2>&1 | tail -5 || true
-          echo "── 기본(IPv6 포함) 테스트 ──"
-          curl -m 20 -sv -o /dev/null "https://openapi.openfiscaldata.go.kr" 2>&1 | tail -5 || true
       - run: npm install xlsx --no-save
       - run: node scripts/update-budgets.mjs
         env:
           OPENFISCAL_KEY: ${{ secrets.OPENFISCAL_KEY }}
+          BUDGET_MODE: ${{ github.event_name == 'push' && 'file' || 'api' }}
       - name: 변경 시 커밋
         run: |
           git config user.name "budget-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add src/live-budgets.json
+          git add src/live-budgets.json data/budget-update-report.json
           git diff --cached --quiet || git commit -m "예산액 자동 갱신 $(date +%F)"
           git push
+      - name: API 실패 알림
+        run: node -e 'const r=require("./data/budget-update-report.json"); console.log(r.runStatus, r.apiError, r.matchedBenefitCount, r.unmatchedMapIds.join()); if (r.apiError) process.exit(1)'

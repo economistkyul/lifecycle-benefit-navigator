@@ -1,15 +1,17 @@
 {
-  "runAt": "2026-07-19T05:11:19.298Z",
+  "runAt": "2026-12-26T00:07:28.244Z",
   "fiscalYear": 2026,
-  "mode": "file",
-  "runStatus": "no_data",
-  "didUpdateLiveBudgets": false,
+  "mode": "api",
+  "runStatus": "success",
+  "didUpdateLiveBudgets": true,
   "previousLiveCount": 29,
   "newLiveCount": 29,
   "apiError": null,
-  "sourceRowCount": 0,
-  "matchedBenefitCount": 0,
-  "unmatchedMapIds": [],
+  "sourceRowCount": 9436,
+  "matchedBenefitCount": 29,
+  "unmatchedMapIds": [
+    "3"
+  ],
   "invalidAmountRows": [],
   "zeroAmountMatches": []
 }

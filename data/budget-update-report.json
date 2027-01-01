@@ -1,17 +1,15 @@
 {
-  "runAt": "2026-12-26T00:07:28.244Z",
-  "fiscalYear": 2026,
+  "runAt": "2027-01-01T10:27:51.123Z",
+  "fiscalYear": 2027,
   "mode": "api",
-  "runStatus": "success",
-  "didUpdateLiveBudgets": true,
+  "runStatus": "api_failed",
+  "didUpdateLiveBudgets": false,
   "previousLiveCount": 29,
   "newLiveCount": 29,
-  "apiError": null,
-  "sourceRowCount": 9436,
-  "matchedBenefitCount": 29,
-  "unmatchedMapIds": [
-    "3"
-  ],
+  "apiError": "UND_ERR_CONNECT_TIMEOUT",
+  "sourceRowCount": 0,
+  "matchedBenefitCount": 0,
+  "unmatchedMapIds": [],
   "invalidAmountRows": [],
   "zeroAmountMatches": []
 }
